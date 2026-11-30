@@ -14,10 +14,15 @@ import {
   SelectContent,
   SelectItem
 } from '@/components/ui/select';
-import { RefreshCw, Check, X } from 'lucide-react';
+import { RefreshCw, Check, X, Loader2, FlaskConical } from 'lucide-react';
 import { toast } from 'sonner';
 import { CHANNEL_OPTIONS } from '@/constants';
-import { ModelChannelItem, ModelChannelsResponse } from './types';
+import {
+  ModelChannelItem,
+  ModelChannelsResponse,
+  ModelChannelTestCategory,
+  ModelChannelTestResult
+} from './types';
 
 const TYPE_OPTIONS = CHANNEL_OPTIONS.map((o) => ({
   value: String(o.value),
@@ -50,6 +55,96 @@ function statusBadge(status: number, enabled: boolean, autoDisabled: boolean) {
 
 function typeBadge(type: number) {
   return <Badge variant="outline">{typeTextMap[type] || `类型 ${type}`}</Badge>;
+}
+
+// 批量测试并发上限：同一模型的渠道常指向同一上游，并发过高易触发 429 被误判为失败
+const TEST_CONCURRENCY = 3;
+
+// 行测试状态：testing 为进行中；其余为后端返回的结果分类（error 为请求本身失败）
+type RowTestState =
+  | { state: 'testing' }
+  | {
+      state: ModelChannelTestCategory | 'error';
+      message: string;
+      time?: number;
+      dynamicPriority?: number;
+    };
+
+const TEST_BADGE: Record<
+  Exclude<RowTestState['state'], 'testing'>,
+  { label: string; className: string }
+> = {
+  passed: {
+    label: '通过',
+    className:
+      'border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+  },
+  disabled: {
+    label: '已禁用',
+    className:
+      'border-red-300 bg-red-100 text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-950 dark:text-red-300'
+  },
+  failed: {
+    label: '失败',
+    className:
+      'border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300'
+  },
+  unsupported: { label: '不支持测试', className: '' },
+  skipped: { label: '仅测试', className: '' },
+  error: { label: '请求失败', className: '' }
+};
+
+function TestResultCell({ result }: { result?: RowTestState }) {
+  if (!result) return <span className="text-muted-foreground">-</span>;
+  if (result.state === 'testing')
+    return (
+      <span className="flex items-center gap-1 text-sm text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" />
+        测试中
+      </span>
+    );
+  const badge = TEST_BADGE[result.state];
+  return (
+    <div
+      className="flex max-w-[220px] items-center gap-1"
+      title={result.message}
+    >
+      <Badge
+        variant={badge.className ? undefined : 'outline'}
+        className={badge.className}
+      >
+        {badge.label}
+      </Badge>
+      {result.state === 'passed' && result.time !== undefined && (
+        <span className="font-mono text-xs text-muted-foreground">
+          {result.time.toFixed(2)}s
+        </span>
+      )}
+      {result.state !== 'passed' && (
+        <span className="truncate text-xs text-muted-foreground">
+          {result.message}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// 按并发上限依次执行 worker，单项失败由 worker 自行兜底
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>
+) {
+  let next = 0;
+  const runners = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (next < items.length) {
+        await worker(items[next++]);
+      }
+    }
+  );
+  await Promise.all(runners);
 }
 
 // 可编辑优先级单元格：点击进入编辑，回车/确认提交，ESC 取消。
@@ -218,9 +313,104 @@ export default function ModelChannelsTable({ model }: { model: string }) {
     return () => clearInterval(timer);
   }, [autoRefresh, fetchData]);
 
-  // 选中的模型自动禁用行（仅 auto_disabled=true 的行可选）
+  // 选中行：所有行可选；批量启用只作用于其中 auto_disabled 的行
   const [selectedRows, setSelectedRows] = useState<ModelChannelItem[]>([]);
   const [batchEnabling, setBatchEnabling] = useState(false);
+  // DataTable 按行下标记录勾选，刷新后排序可能变化（动态优先级更新），操作完成后需清空勾选
+  const [resetSelection, setResetSelection] = useState(false);
+  useEffect(() => {
+    if (resetSelection) setResetSelection(false);
+  }, [resetSelection]);
+
+  // 测试结果按 channel_id 保存，仅存在页面状态中
+  const [testResults, setTestResults] = useState<Record<number, RowTestState>>(
+    {}
+  );
+  const [batchTesting, setBatchTesting] = useState(false);
+
+  // 切换模型时清空上一模型的测试结果
+  useEffect(() => {
+    setTestResults({});
+  }, [model]);
+
+  const testOne = useCallback(
+    async (channelId: number): Promise<RowTestState['state']> => {
+      setTestResults((prev) => ({
+        ...prev,
+        [channelId]: { state: 'testing' }
+      }));
+      let next: RowTestState;
+      try {
+        const res = await fetch('/api/channel/model_channel_test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channel_id: channelId, model })
+        });
+        const body = await res.json();
+        if (res.ok && body?.success) {
+          const r = body.data as ModelChannelTestResult;
+          next = {
+            state: r.category,
+            message: r.message,
+            time: r.time,
+            dynamicPriority: r.dynamic_priority
+          };
+        } else {
+          next = {
+            state: 'error',
+            message: body?.message || `请求失败（HTTP ${res.status}）`
+          };
+        }
+      } catch (e: any) {
+        next = { state: 'error', message: e?.message || '网络错误' };
+      }
+      setTestResults((prev) => ({ ...prev, [channelId]: next }));
+      return next.state;
+    },
+    [model]
+  );
+
+  const testSingle = async (row: ModelChannelItem) => {
+    const state = await testOne(row.channel_id);
+    if (state === 'passed') toast.success(`渠道 #${row.channel_id} 测试通过`);
+    else if (state === 'disabled')
+      toast.error(`渠道 #${row.channel_id} 不可用，已模型级禁用`);
+    // 状态与动态优先级可能变化，刷新列表
+    if (state !== 'error' && state !== 'unsupported') fetchData();
+  };
+
+  const batchTest = async () => {
+    const ids = selectedRows.map((r) => r.channel_id);
+    if (ids.length === 0) return;
+    setBatchTesting(true);
+    const counts: Partial<Record<RowTestState['state'], number>> = {};
+    try {
+      await runWithConcurrency(ids, TEST_CONCURRENCY, async (id) => {
+        const state = await testOne(id);
+        counts[state] = (counts[state] || 0) + 1;
+      });
+    } finally {
+      setBatchTesting(false);
+    }
+    const summary = [
+      ['通过', counts.passed],
+      ['禁用', counts.disabled],
+      ['失败', counts.failed],
+      ['仅测试', counts.skipped],
+      ['不支持', counts.unsupported],
+      ['请求失败', counts.error]
+    ]
+      .filter(([, n]) => n)
+      .map(([label, n]) => `${label} ${n}`)
+      .join(' / ');
+    toast.info(`批量测试完成：${summary}`);
+    setResetSelection(true);
+    fetchData();
+  };
+  const anyTesting = useMemo(
+    () => Object.values(testResults).some((r) => r.state === 'testing'),
+    [testResults]
+  );
   const selectableCount = useMemo(
     () => data.filter((d) => d.auto_disabled).length,
     [data]
@@ -257,7 +447,7 @@ export default function ModelChannelsTable({ model }: { model: string }) {
         } else {
           toast.success(`已启用 ${body.affected} 个模型`);
         }
-        setSelectedRows([]);
+        setResetSelection(true);
         fetchData();
       } else {
         toast.error(body?.message || '批量启用失败');
@@ -273,35 +463,26 @@ export default function ModelChannelsTable({ model }: { model: string }) {
   const columns: ColumnDef<ModelChannelItem>[] = [
     {
       id: 'select',
-      header: ({ table }) => {
-        // 只允许勾选 auto_disabled=true 的行；全选也只作用于当前页 auto_disabled 行
-        const eligible = table
-          .getRowModel()
-          .rows.filter((r) => r.original.auto_disabled);
-        const allSelected =
-          eligible.length > 0 && eligible.every((r) => r.getIsSelected());
-        const someSelected = eligible.some((r) => r.getIsSelected());
-        return (
-          <Checkbox
-            checked={
-              allSelected ? true : someSelected ? 'indeterminate' : false
-            }
-            onCheckedChange={(value) => {
-              eligible.forEach((r) => r.toggleSelected(!!value));
-            }}
-            disabled={eligible.length === 0}
-            aria-label="全选被禁模型"
-          />
-        );
-      },
-      cell: ({ row }) =>
-        row.original.auto_disabled ? (
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
-            aria-label="选择该行"
-          />
-        ) : null,
+      header: ({ table }) => (
+        <Checkbox
+          checked={
+            table.getIsAllPageRowsSelected()
+              ? true
+              : table.getIsSomePageRowsSelected()
+              ? 'indeterminate'
+              : false
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="全选当前页"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="选择该行"
+        />
+      ),
       enableSorting: false
     },
     {
@@ -377,6 +558,13 @@ export default function ModelChannelsTable({ model }: { model: string }) {
       )
     },
     {
+      id: 'test_result',
+      header: '测试结果',
+      cell: ({ row }) => (
+        <TestResultCell result={testResults[row.original.channel_id]} />
+      )
+    },
+    {
       accessorKey: 'weight',
       header: '权重',
       cell: ({ row }) => (
@@ -393,6 +581,30 @@ export default function ModelChannelsTable({ model }: { model: string }) {
             : '-'}
         </span>
       )
+    },
+    {
+      id: 'actions',
+      header: '操作',
+      cell: ({ row }) => {
+        const testing =
+          testResults[row.original.channel_id]?.state === 'testing';
+        return (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => testSingle(row.original)}
+            disabled={testing || batchTesting}
+          >
+            {testing ? (
+              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+            ) : (
+              <FlaskConical className="mr-1 h-3 w-3" />
+            )}
+            测试
+          </Button>
+        );
+      },
+      enableSorting: false
     }
   ];
 
@@ -448,6 +660,21 @@ export default function ModelChannelsTable({ model }: { model: string }) {
           自动刷新（30s）
         </label>
         <div className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+          {selectedRows.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={batchTest}
+              disabled={batchTesting || anyTesting}
+            >
+              {batchTesting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <FlaskConical className="mr-2 h-4 w-4" />
+              )}
+              测试所选 ({selectedRows.length})
+            </Button>
+          )}
           {eligibleSelected.length > 0 && (
             <Button
               variant="default"
@@ -464,6 +691,8 @@ export default function ModelChannelsTable({ model }: { model: string }) {
 
       <p className="text-xs text-muted-foreground">
         同一渠道挂载同一模型时，所有分组的优先级/状态同步——编辑优先级会一次性更新该渠道该模型的全部分组行。
+        测试通过会更新动态优先级并恢复模型自动禁用；命中自动禁用规则（如 key
+        失效、额度耗尽）会模型级禁用并清空动态优先级，超时/限流等临时错误不禁用。
         {selectableCount > 0 && (
           <span className="ml-1 text-amber-700 dark:text-amber-300">
             当前页有 {selectableCount} 个模型级自动禁用行，可勾选后批量启用。
@@ -483,12 +712,13 @@ export default function ModelChannelsTable({ model }: { model: string }) {
           data={data}
           totalItems={total}
           onSelectionChange={setSelectedRows}
+          resetSelection={resetSelection}
           currentPage={currentPage}
           pageSize={pageSize}
           setCurrentPage={setCurrentPage}
           setPageSize={setPageSize}
           pageSizeOptions={[10, 20, 50, 100]}
-          minWidth="1150px"
+          minWidth="1400px"
         />
       </div>
     </div>

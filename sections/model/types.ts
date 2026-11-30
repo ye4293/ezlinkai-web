@@ -45,3 +45,24 @@ export interface ModelChannelsResponse {
     pageSize: number;
   };
 }
+
+// POST /api/channel/model_channel_test 的测试结果（controller/model_channel_probe.go）
+export type ModelChannelTestCategory =
+  | 'passed'
+  | 'disabled'
+  | 'failed'
+  | 'unsupported'
+  | 'skipped';
+
+export interface ModelChannelTestResult {
+  channel_id: number;
+  model: string;
+  category: ModelChannelTestCategory;
+  test_passed: boolean;
+  message: string;
+  time: number;
+  key_index: number;
+  recovered: boolean;
+  dynamic_priority?: number;
+  dynamic_priority_updated: boolean;
+}
