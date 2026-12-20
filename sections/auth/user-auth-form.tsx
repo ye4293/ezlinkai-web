@@ -44,7 +44,8 @@ export default function UserAuthForm() {
     password: '',
     confirmPassword: '',
     email: '',
-    verificationCode: ''
+    verificationCode: '',
+    totpCode: ''
   };
 
   const formSchema = useMemo(
@@ -70,6 +71,7 @@ export default function UserAuthForm() {
                   .email('Invalid email format')
               : z.string().optional(),
 
+          totpCode: z.string().optional(),
           verificationCode: isRegister
             ? z.string({
                 required_error: 'Verification code is required',
@@ -232,6 +234,7 @@ export default function UserAuthForm() {
         signIn('credentials', {
           username: data.username,
           password: data.password,
+          totpCode: data.totpCode ?? '',
           callbackUrl: callbackUrl ?? '/dashboard'
         });
       }
@@ -322,6 +325,27 @@ export default function UserAuthForm() {
                     )}
                   />
                 </>
+              )}
+
+              {!isRegister && (
+                <FormField
+                  control={form.control}
+                  name="totpCode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>MFA Code</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          placeholder="管理员或已绑定 MFA 账号需填写 6 位验证码"
+                          disabled={loading}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               )}
 
               <FormField

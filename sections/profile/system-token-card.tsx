@@ -23,18 +23,12 @@ export function SystemTokenCard() {
   const generateAccessToken = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/user/token');
+      const res = await fetch('/api/user/token', { method: 'POST' });
       const json = await res.json();
-      if (json.success && json.data) {
-        setSystemToken(json.data);
-        await navigator.clipboard.writeText(json.data);
-
-        // 更新 NextAuth session 中的 accessToken，避免权限失效
-        await updateSession({ accessToken: json.data });
-
+      if (json.success) {
         toast({
-          title: '令牌已重置',
-          description: '新令牌已复制到剪贴板，请妥善保管'
+          title: '旧管理令牌已失效',
+          description: '请重新登录以继续使用管理功能'
         });
       } else {
         toast({

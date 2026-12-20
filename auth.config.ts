@@ -27,6 +27,7 @@ interface User extends NextAuthUser {
   display_name?: string;
   role?: number;
   accessToken?: string;
+  mfaPending?: boolean;
 }
 
 // 扩展 JWT 类型
@@ -72,14 +73,16 @@ const authConfig = {
         username: { label: 'Username', type: 'text', placeholder: 'jsmith' },
         password: {
           type: 'password'
-        }
+        },
+        totpCode: { label: 'MFA Code', type: 'text' }
       },
       async authorize(credentials, req) {
         // console.log('credentials', credentials);
-        const { username, password } = credentials;
+        const { username, password, totpCode } = credentials;
         const params = {
           username,
-          password
+          password,
+          totp_code: totpCode || ''
         };
 
         const res = await fetch(
@@ -147,7 +150,8 @@ const authConfig = {
           display_name: userLogin.data.display_name,
           email: userLogin.data.email,
           role: userLogin.data.role,
-          accessToken: userLogin.data.access_token
+          accessToken: userLogin.data.session_token,
+          mfaPending: Boolean(userLogin.data.mfa_required)
           // password: credentials?.password as string,
           // 'set-cookie': res.headers.get('set-cookie'),
           // ...loginData.data
@@ -288,6 +292,10 @@ const authConfig = {
         token.accessToken = session.accessToken;
         return token;
       }
+      if (trigger === 'update' && session && 'mfaPending' in session) {
+        token.mfaPending = Boolean(session.mfaPending);
+        return token;
+      }
 
       if (user) {
         console.log('user******', user, account);
@@ -313,6 +321,7 @@ const authConfig = {
         token.accessToken =
           (user as User).accessToken ||
           (account as ExtendedAccount)?.userData?.access_token; // 添加访问令牌
+        token.mfaPending = Boolean((user as User).mfaPending);
       }
       return token;
     },
@@ -325,6 +334,7 @@ const authConfig = {
       sess.user.email = String(token.email);
       sess.user.role = token.role as number;
       sess.user.accessToken = token.accessToken as string;
+      sess.user.mfaPending = Boolean(token.mfaPending);
       return sess;
     }
   },

@@ -15,6 +15,7 @@ interface IUser extends DefaultUser {
   email?: string | null;
   role?: number;
   accessToken?: string;
+  mfaPending?: boolean;
 }
 
 declare module 'next-auth' {

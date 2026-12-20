@@ -1,5 +1,6 @@
 import Header from '@/components/layout/header';
 import Sidebar from '@/components/layout/sidebar';
+import { MfaGate } from '@/sections/auth/mfa-gate';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -13,12 +14,14 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen w-full max-w-[100vw] overflow-hidden">
-      <Sidebar />
-      <main className="min-w-0 flex-1 overflow-hidden">
-        <Header />
-        {children}
-      </main>
-    </div>
+    <MfaGate>
+      <div className="flex h-screen w-full max-w-[100vw] overflow-hidden">
+        <Sidebar />
+        <main className="min-w-0 flex-1 overflow-hidden">
+          <Header />
+          {children}
+        </main>
+      </div>
+    </MfaGate>
   );
 }

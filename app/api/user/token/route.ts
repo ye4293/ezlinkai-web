@@ -4,4 +4,5 @@ const handler = new ApiHandler({
   endpoint: '/api/user/token'
 });
 
-export const GET = handler.get;
+export const POST = handler.post;
+export const GET = handler.post;

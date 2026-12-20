@@ -34,6 +34,8 @@ const formSchema = z.object({
   }),
   display_name: z.string().optional(),
   password: z.string().optional(),
+  old_password: z.string().optional(),
+  totp_code: z.string().optional(),
   github_id: z.string().optional(),
   google_id: z.string().optional(),
   email: z.string().optional()
@@ -59,6 +61,8 @@ export default function UpdateUserForm() {
       username: '',
       display_name: '',
       password: '',
+      old_password: '',
+      totp_code: '',
       github_id: '',
       google_id: '',
       email: ''
@@ -175,11 +179,30 @@ export default function UpdateUserForm() {
   }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (values.password) {
+      const reauthRes = await fetch(`/api/user/reauth`, {
+        method: 'POST',
+        body: JSON.stringify({
+          password: values.old_password,
+          totp_code: values.totp_code
+        }),
+        credentials: 'include'
+      });
+      const reauthJson = await reauthRes.json();
+      if (!reauthJson.success) {
+        toast.error(reauthJson.message || '重新验证失败');
+        return;
+      }
+    }
     const params: ParamsOption = {
       ...userData,
       ...values
     };
     if (!params.password) delete params.password;
+    if (!values.password) {
+      delete (params as any).old_password;
+      delete (params as any).totp_code;
+    }
     const res = await fetch(`/api/user/self`, {
       method: 'PUT',
       body: JSON.stringify(params),
@@ -253,6 +276,36 @@ export default function UpdateUserForm() {
                   </FormItem>
                 )}
               />
+              {form.watch('password') ? (
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="old_password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>当前密码</FormLabel>
+                        <FormControl>
+                          <Input type="password" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="totp_code"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>MFA 验证码</FormLabel>
+                        <FormControl>
+                          <Input type="text" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              ) : null}
               <div className="grid gap-6 border-t pt-6 sm:grid-cols-2">
                 <FormField
                   control={form.control}
