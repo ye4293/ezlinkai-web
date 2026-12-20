@@ -52,7 +52,28 @@ type Model = {
   created_at: number;
   responseTime?: number; // 响应时间（秒）
   testStatus?: 'testing' | 'success' | 'failed' | 'idle'; // 测试状态
+  dynamicPriority?: number; // 本次测试后保存的动态优先级
+  dynamicPriorityMessage?: string; // 评分更新结果，与模型测试结果独立
 };
+
+const ModelDynamicPriority = ({ model }: { model: Model }) => (
+  <div className="space-y-1" aria-live="polite">
+    <div className="font-mono text-sm">
+      {typeof model.dynamicPriority === 'number'
+        ? model.dynamicPriority
+        : model.testStatus === 'testing'
+        ? '计算中'
+        : model.dynamicPriorityMessage
+        ? '未更新'
+        : '-'}
+    </div>
+    {model.dynamicPriorityMessage && (
+      <div className="text-xs text-muted-foreground">
+        {model.dynamicPriorityMessage}
+      </div>
+    )}
+  </div>
+);
 
 // 移动端模型行组件 - 简洁的表格行样式
 const MobileModelRow = ({
@@ -115,10 +136,18 @@ const MobileModelRow = ({
         <div className="truncate text-sm font-medium">{model.name}</div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>{model.owned_by}</span>
-          {model.responseTime && (
+          {model.responseTime !== undefined && (
             <span className="font-mono">{model.responseTime.toFixed(2)}s</span>
           )}
         </div>
+        {(model.dynamicPriorityMessage ||
+          typeof model.dynamicPriority === 'number' ||
+          model.testStatus === 'testing') && (
+          <div className="mt-1 text-xs text-muted-foreground">
+            <span>动态优先级</span>
+            <ModelDynamicPriority model={model} />
+          </div>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {getStatusBadge()}
@@ -193,7 +222,13 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
     setModels((prev) =>
       prev.map((m) =>
         m.id === modelName
-          ? { ...m, testStatus: 'testing', responseTime: undefined }
+          ? {
+              ...m,
+              testStatus: 'testing',
+              responseTime: undefined,
+              dynamicPriority: undefined,
+              dynamicPriorityMessage: undefined
+            }
           : m
       )
     );
@@ -212,11 +247,40 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
       if (!res.ok) throw new Error(res.statusText);
       const result = await res.json();
 
-      let serverTime = localTime;
-      if (result.message && typeof result.message === 'string') {
+      let serverTime =
+        typeof result.time === 'number' && result.time >= 0
+          ? result.time
+          : localTime;
+      if (
+        typeof result.time !== 'number' &&
+        result.message &&
+        typeof result.message === 'string'
+      ) {
         const match = result.message.match(/took ([\d.]+)s/);
         if (match) serverTime = parseFloat(match[1]);
       }
+
+      // 即使上游测试失败，也保留后端基于失败样本生成的新评分。
+      setModels((prev) =>
+        prev.map((m) =>
+          m.id === modelName
+            ? {
+                ...m,
+                responseTime: serverTime,
+                dynamicPriority:
+                  result.dynamic_priority_updated === true &&
+                  typeof result.dynamic_priority === 'number' &&
+                  Number.isFinite(result.dynamic_priority)
+                    ? result.dynamic_priority
+                    : undefined,
+                dynamicPriorityMessage:
+                  typeof result.dynamic_priority_message === 'string'
+                    ? result.dynamic_priority_message
+                    : undefined
+              }
+            : m
+        )
+      );
 
       if (result.success) {
         setModels((prev) =>
@@ -237,7 +301,7 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
             ? {
                 ...m,
                 testStatus: 'failed',
-                responseTime: (Date.now() - startTime) / 1000
+                responseTime: m.responseTime ?? (Date.now() - startTime) / 1000
               }
             : m
         )
@@ -462,6 +526,9 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
                       <TableHead className="w-[100px] text-center">
                         响应时间
                       </TableHead>
+                      <TableHead className="w-[150px] text-center">
+                        动态优先级
+                      </TableHead>
                       <TableHead className="w-[80px] text-center">
                         操作
                       </TableHead>
@@ -513,9 +580,12 @@ export const ModelsModal: React.FC<ModelsModalProps> = ({
                           )}
                         </TableCell>
                         <TableCell className="text-center font-mono text-sm">
-                          {model.responseTime
+                          {model.responseTime !== undefined
                             ? `${model.responseTime.toFixed(2)}s`
                             : '-'}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <ModelDynamicPriority model={model} />
                         </TableCell>
                         <TableCell className="text-center">
                           <Button
