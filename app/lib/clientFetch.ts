@@ -5,6 +5,7 @@ import axios, {
   AxiosResponse
 } from 'axios';
 import { getSession } from 'next-auth/react';
+import { isStepUpError, requestReauth } from '@/app/lib/stepup';
 
 // 创建 axios 实例 - Vercel Pro 会员 5 分钟超时
 const request: AxiosInstance = axios.create({
@@ -81,6 +82,23 @@ request.interceptors.response.use(
   (error) => {
     // 处理错误响应
     if (error.response) {
+      // 敏感操作 step-up 过期：弹出密码 + TOTP 验证，通过后重放原请求
+      const originalConfig = error.config as
+        | (InternalAxiosRequestConfig & { _stepUpRetried?: boolean })
+        | undefined;
+      if (
+        isStepUpError(error.response.status, error.response.data) &&
+        originalConfig &&
+        !originalConfig._stepUpRetried
+      ) {
+        return requestReauth().then((verified) => {
+          if (!verified) {
+            return error.response;
+          }
+          originalConfig._stepUpRetried = true;
+          return request.request(originalConfig);
+        });
+      }
       // console.log(error.response);
       switch (error.response.status) {
         case 401:
