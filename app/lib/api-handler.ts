@@ -20,7 +20,13 @@ export class ApiHandler {
     this.useParams = options.useParams ?? false;
   }
 
-  private async getAuthHeaders() {
+  private async getAuthHeaders(req: NextRequest) {
+    // 外部脚本可携带管理令牌；身份与权限仍由后端实时校验。
+    // 显式 Bearer 优先，失效令牌不能回退到浏览器中的其他账号。
+    const authorization = req.headers.get('authorization');
+    if (authorization?.startsWith('Bearer ')) {
+      return { Authorization: authorization };
+    }
     const session = await auth();
     if (!session?.user?.accessToken) return {};
     const headers: Record<string, string> = {
@@ -54,7 +60,9 @@ export class ApiHandler {
         url.searchParams.set(key, value);
       });
 
-      const authHeaders = this.requireAuth ? await this.getAuthHeaders() : {};
+      const authHeaders = this.requireAuth
+        ? await this.getAuthHeaders(req)
+        : {};
       const headers = new Headers();
 
       // 合并认证头
@@ -66,6 +74,7 @@ export class ApiHandler {
       const fetchOptions: RequestInit = {
         method,
         headers,
+        cache: this.requireAuth ? 'no-store' : undefined,
         redirect: 'follow'
       };
 
@@ -93,7 +102,10 @@ export class ApiHandler {
           }),
           {
             status: response.status,
-            headers: { 'Content-Type': 'application/json' }
+            headers: {
+              'Content-Type': 'application/json',
+              ...(this.requireAuth ? { 'Cache-Control': 'no-store' } : {})
+            }
           }
         );
       }
@@ -101,7 +113,10 @@ export class ApiHandler {
       const data = await response.json();
       return new Response(JSON.stringify(data), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
+        headers: {
+          'Content-Type': 'application/json',
+          ...(this.requireAuth ? { 'Cache-Control': 'no-store' } : {})
+        }
       });
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {

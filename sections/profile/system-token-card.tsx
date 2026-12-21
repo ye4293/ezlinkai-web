@@ -2,6 +2,15 @@
 
 import { Button } from '@/components/ui/button';
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+import {
   Card,
   CardContent,
   CardDescription,
@@ -12,32 +21,45 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { Copy, Key, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { useSession } from 'next-auth/react';
 
 export function SystemTokenCard() {
   const [systemToken, setSystemToken] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [idleTimeout, setIdleTimeout] = useState<number | null>(null);
   const { toast } = useToast();
-  const { update: updateSession } = useSession();
 
   const generateAccessToken = async () => {
     try {
       setLoading(true);
       const res = await fetch('/api/user/token', { method: 'POST' });
       const json = await res.json();
-      if (json.success) {
+      if (
+        res.ok &&
+        json.success &&
+        typeof json.data === 'string' &&
+        json.data
+      ) {
+        setSystemToken(json.data);
+        setExpiresAt(json.expires_at ?? null);
+        setIdleTimeout(json.idle_timeout_seconds ?? null);
+        setConfirmOpen(false);
         toast({
-          title: '旧管理令牌已失效',
-          description: '请重新登录以继续使用管理功能'
+          title: '管理令牌已生成',
+          description: '请复制并妥善保存，旧管理令牌已失效'
         });
       } else {
         toast({
           title: '生成失败',
-          description: json.message || '请重试',
+          description:
+            json.error?.message ||
+            json.message ||
+            '未获取到管理令牌，请稍后重试',
           variant: 'destructive'
         });
       }
-    } catch (e) {
+    } catch {
       toast({
         title: '请求失败',
         description: '请检查网络后重试',
@@ -50,11 +72,19 @@ export function SystemTokenCard() {
 
   const copyToken = async () => {
     if (!systemToken) return;
-    await navigator.clipboard.writeText(systemToken);
-    toast({
-      title: '已复制',
-      description: '系统令牌已复制到剪贴板'
-    });
+    try {
+      await navigator.clipboard.writeText(systemToken);
+      toast({
+        title: '已复制',
+        description: '管理令牌已复制到剪贴板'
+      });
+    } catch {
+      toast({
+        title: '复制失败',
+        description: '请选中令牌后手动复制',
+        variant: 'destructive'
+      });
+    }
   };
 
   return (
@@ -65,10 +95,12 @@ export function SystemTokenCard() {
             <Key className="h-5 w-5 text-primary" />
           </div>
           <div className="min-w-0 flex-1">
-            <CardTitle className="text-lg">系统访问令牌</CardTitle>
+            <CardTitle className="text-lg">管理访问令牌</CardTitle>
             <CardDescription className="mt-1 text-sm leading-relaxed">
-              用于 API
-              调用的身份验证令牌，请妥善保管。生成或重新生成后请立即保存，页面刷新后将不再显示完整令牌。
+              用于调用管理接口，请在请求头中使用 Authorization: Bearer
+              &lt;令牌&gt;。令牌会过期，敏感操作需要二次验证；调用模型请使用令牌管理中的
+              API Key。
+              重新生成会使旧管理令牌失效，请及时保存，刷新页面后将不再显示。
             </CardDescription>
           </div>
         </div>
@@ -79,6 +111,7 @@ export function SystemTokenCard() {
             <Input
               readOnly
               value={systemToken}
+              aria-label="管理访问令牌"
               className="h-9 flex-1 bg-muted/50 font-mono text-xs sm:text-sm"
             />
             <div className="flex shrink-0 gap-2">
@@ -95,7 +128,7 @@ export function SystemTokenCard() {
               <Button
                 type="button"
                 size="sm"
-                onClick={generateAccessToken}
+                onClick={() => setConfirmOpen(true)}
                 disabled={loading}
                 className="gap-1.5"
               >
@@ -111,7 +144,7 @@ export function SystemTokenCard() {
         ) : (
           <Button
             type="button"
-            onClick={generateAccessToken}
+            onClick={() => setConfirmOpen(true)}
             disabled={loading}
             className="gap-2"
           >
@@ -120,10 +153,37 @@ export function SystemTokenCard() {
             ) : (
               <Key className="h-4 w-4" />
             )}
-            {systemToken ? '重新生成' : '生成令牌'}
+            生成令牌
           </Button>
         )}
+        {expiresAt && (
+          <p className="text-sm text-muted-foreground">
+            有效期至 {new Date(expiresAt * 1000).toLocaleString('zh-CN')}
+            {idleTimeout
+              ? `；连续 ${idleTimeout / 60} 分钟未使用后失效。`
+              : '。'}
+          </p>
+        )}
       </CardContent>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认生成管理令牌？</AlertDialogTitle>
+            <AlertDialogDescription>
+              此操作会立即使之前生成的管理令牌失效。请在生成后更新使用该令牌的脚本或应用。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={loading}>取消</AlertDialogCancel>
+            <Button onClick={generateAccessToken} disabled={loading}>
+              {loading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              确认生成
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
