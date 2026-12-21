@@ -118,20 +118,15 @@ export class ApiHandler {
           ...(this.requireAuth ? { 'Cache-Control': 'no-store' } : {})
         }
       });
-    } catch (error) {
+    } catch {
       if (process.env.NODE_ENV === 'development') {
-        process.stderr.write(
-          `API Handler Error: ${
-            error instanceof Error
-              ? error.stack ?? error.message
-              : String(error)
-          }\n`
-        );
+        // 异常可能携带请求体、MFA 或绑定地址，只记录固定事件。
+        process.stderr.write('API 代理请求失败\n');
       }
       return new Response(
         JSON.stringify({
           error: 'Internal Server Error',
-          details: error instanceof Error ? error.message : 'Unknown error'
+          details: '请求未完成，请稍后重试'
         }),
         {
           status: 500,

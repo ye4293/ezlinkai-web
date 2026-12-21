@@ -20,7 +20,7 @@ import GoogleSignInButton from './google-auth-button';
 import { toast } from 'sonner';
 
 export default function UserAuthForm() {
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const router = useRouter();
 
   const searchParams = useSearchParams();
@@ -31,13 +31,11 @@ export default function UserAuthForm() {
   const [codeSending, setCodeSending] = useState(false);
   const [countdown, setCountdown] = useState(0);
 
-  console.log('session', session, status);
-
   useEffect(() => {
     if (status === 'authenticated') {
       router.replace(callbackUrl ?? '/dashboard');
     }
-  }, [status, router]);
+  }, [status, router, callbackUrl]);
 
   const defaultValues = {
     username: '',
@@ -135,8 +133,7 @@ export default function UserAuthForm() {
       body: JSON.stringify(params),
       credentials: 'include'
     });
-    const { data } = await res.json();
-    // console.log('---data---', data);
+    await res.json();
     signIn('credentials', {
       username: params.username,
       password: params.password,
@@ -217,7 +214,6 @@ export default function UserAuthForm() {
   };
 
   const onSubmit = async (data: z.infer<typeof formSchema>) => {
-    console.log('onSubmit triggered', data);
     startTransition(async () => {
       if (isResetPassword) {
         handleResetPassword();

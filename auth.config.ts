@@ -2,7 +2,6 @@ import { NextAuthConfig } from 'next-auth';
 import CredentialProvider from 'next-auth/providers/credentials';
 import GithubProvider from 'next-auth/providers/github';
 import GoogleProvider from 'next-auth/providers/google';
-import { cookies } from 'next/headers';
 import { Account, Session, User as NextAuthUser } from 'next-auth';
 // import { JWT } from 'next-auth/jwt';
 
@@ -77,7 +76,6 @@ const authConfig = {
         totpCode: { label: 'MFA Code', type: 'text' }
       },
       async authorize(credentials, req) {
-        // console.log('credentials', credentials);
         const { username, password, totpCode } = credentials;
         const params = {
           username,
@@ -94,8 +92,6 @@ const authConfig = {
           }
         );
         const userLogin = await res.json();
-        console.log('账号密码登录', res, res.headers.get('set-cookie'));
-        console.log('----userLogin----', userLogin);
         if (!userLogin?.success) return null;
         // console.log('userLogin', userLogin)
         // console.log('res', res.json())
@@ -185,7 +181,6 @@ const authConfig = {
       // console.log('----profile---', profile)
       // 处理 GitHub 登录成功后的回调
       if (account?.provider === 'github') {
-        console.log('-----github user****', user);
         // 可以在这里添加任何额外的逻辑，例如记录用户信息或进行其他验证
         // console.log('GitHub login successful:', user);
         const params = {
@@ -199,8 +194,6 @@ const authConfig = {
             headers: { 'Content-Type': 'application/json' }
           }
         );
-
-        console.log('github登录', res, res.headers.get('set-cookie'));
 
         const userInfo = await res.json();
         if (!userInfo.success) return false;
@@ -249,8 +242,6 @@ const authConfig = {
         return true; // 返回 true 以允许登录
       }
       if (account?.provider === 'google') {
-        console.log('-----google user****', user);
-
         const params = {
           ...user
         };
@@ -262,8 +253,6 @@ const authConfig = {
             headers: { 'Content-Type': 'application/json' }
           }
         );
-
-        console.log('google登录', res, res.headers.get('set-cookie'));
 
         const userInfo = await res.json();
         if (!userInfo.success) return false;
@@ -298,7 +287,6 @@ const authConfig = {
       }
 
       if (user) {
-        console.log('user******', user, account);
         token.id = String(
           (account as ExtendedAccount)?.userData?.id || user.id
         );
@@ -341,17 +329,18 @@ const authConfig = {
   pages: {
     signIn: '/sign-in'
   },
-  debug: process.env.NODE_ENV === 'development',
+  // 认证日志只记录固定事件，任何环境都不输出凭据、请求、会话或异常详情。
+  debug: false,
   logger: {
-    error(code, ...message) {
-      console.error(code, ...message);
+    error() {
+      // eslint-disable-next-line no-console -- 固定事件不包含凭据或异常详情。
+      console.error('[认证] 认证失败');
     },
-    warn(code, ...message) {
-      console.warn(code, ...message);
+    warn() {
+      // eslint-disable-next-line no-console -- 固定事件不包含凭据或异常详情。
+      console.warn('[认证] 配置或流程警告');
     },
-    debug(code, ...message) {
-      console.debug(code, ...message);
-    }
+    debug() {}
   }
 } satisfies NextAuthConfig;
 
