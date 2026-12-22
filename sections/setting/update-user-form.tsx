@@ -26,6 +26,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserSelf } from '@/lib/types/user';
 import { toast } from 'sonner';
+import PageContainer from '@/components/layout/page-container';
 import { SystemTokenCard } from '@/sections/profile/system-token-card';
 import { ApiAccessKeyCard } from '@/sections/profile/api-access-key-card';
 
@@ -123,59 +124,61 @@ export default function UpdateUserForm() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
-        <Card className="rounded-xl border bg-card">
-          <CardHeader className="pb-3">
-            <div className="flex items-start gap-3">
-              <Skeleton className="h-10 w-10 rounded-lg" />
-              <div className="flex-1">
-                <Skeleton className="h-5 w-24" />
-                <Skeleton className="mt-2 h-4 w-64" />
+      <PageContainer>
+        <div className="mx-auto max-w-4xl space-y-6">
+          <Card className="rounded-xl border bg-card">
+            <CardHeader className="pb-3">
+              <div className="flex items-start gap-3">
+                <Skeleton className="h-10 w-10 rounded-lg" />
+                <div className="flex-1">
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="mt-2 h-4 w-64" />
+                </div>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-9 w-full" />
-            <div className="mt-2 flex gap-2">
-              <Skeleton className="h-8 w-16" />
-              <Skeleton className="h-8 w-24" />
-            </div>
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-9 w-full" />
+              <div className="mt-2 flex gap-2">
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-8 w-24" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="rounded-xl border bg-card">
-          <CardHeader className="pb-4">
-            <Skeleton className="h-6 w-32" />
-            <Skeleton className="mt-2 h-4 w-48" />
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid gap-6 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-10 w-full" />
+          <Card className="rounded-xl border bg-card">
+            <CardHeader className="pb-4">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="mt-2 h-4 w-48" />
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-16" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-16" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
               </div>
               <div className="space-y-2">
                 <Skeleton className="h-4 w-16" />
                 <Skeleton className="h-10 w-full" />
               </div>
-            </div>
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-            <div className="grid gap-6 border-t pt-6 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-10 w-full" />
+              <div className="grid gap-6 border-t pt-6 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </div>
+      </PageContainer>
     );
   }
 
@@ -220,74 +223,32 @@ export default function UpdateUserForm() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <SystemTokenCard />
-      <ApiAccessKeyCard />
-      <Card className="rounded-xl border bg-card">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-semibold">用户信息</CardTitle>
-          <CardDescription className="text-sm text-muted-foreground">
-            管理您的账户基本信息与登录凭证
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid gap-6 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="username"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>用户名</FormLabel>
-                      <FormControl>
-                        <Input placeholder="请输入用户名" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="display_name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>显示名称</FormLabel>
-                      <FormControl>
-                        <Input placeholder="请输入显示名称" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>密码</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="留空则不修改密码"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {form.watch('password') ? (
+    <PageContainer>
+      <div className="mx-auto max-w-4xl space-y-6">
+        <SystemTokenCard />
+        <ApiAccessKeyCard />
+        <Card className="rounded-xl border bg-card">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg font-semibold">用户信息</CardTitle>
+            <CardDescription className="text-sm text-muted-foreground">
+              管理您的账户基本信息与登录凭证
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="space-y-6"
+              >
                 <div className="grid gap-6 sm:grid-cols-2">
                   <FormField
                     control={form.control}
-                    name="old_password"
+                    name="username"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>当前密码</FormLabel>
+                        <FormLabel>用户名</FormLabel>
                         <FormControl>
-                          <Input type="password" {...field} />
+                          <Input placeholder="请输入用户名" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -295,31 +256,28 @@ export default function UpdateUserForm() {
                   />
                   <FormField
                     control={form.control}
-                    name="totp_code"
+                    name="display_name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>MFA 验证码</FormLabel>
+                        <FormLabel>显示名称</FormLabel>
                         <FormControl>
-                          <Input type="text" {...field} />
+                          <Input placeholder="请输入显示名称" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
-              ) : null}
-              <div className="grid gap-6 border-t pt-6 sm:grid-cols-2">
                 <FormField
                   control={form.control}
-                  name="github_id"
-                  disabled
+                  name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>GitHub ID</FormLabel>
+                      <FormLabel>密码</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="未绑定"
-                          className="bg-muted/50"
+                          type="password"
+                          placeholder="留空则不修改密码"
                           {...field}
                         />
                       </FormControl>
@@ -327,57 +285,107 @@ export default function UpdateUserForm() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="google_id"
-                  disabled
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Google ID</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="未绑定"
-                          className="bg-muted/50"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="email"
-                  disabled
-                  render={({ field }) => (
-                    <FormItem className="sm:col-span-2">
-                      <FormLabel>邮箱</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="未绑定"
-                          className="bg-muted/50"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => window.history.back()}
-                >
-                  返回
-                </Button>
-                <Button type="submit">保存更改</Button>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+                {form.watch('password') ? (
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <FormField
+                      control={form.control}
+                      name="old_password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>当前密码</FormLabel>
+                          <FormControl>
+                            <Input type="password" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="totp_code"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>MFA 验证码</FormLabel>
+                          <FormControl>
+                            <Input type="text" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                ) : null}
+                <div className="grid gap-6 border-t pt-6 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="github_id"
+                    disabled
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>GitHub ID</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="未绑定"
+                            className="bg-muted/50"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="google_id"
+                    disabled
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Google ID</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="未绑定"
+                            className="bg-muted/50"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    disabled
+                    render={({ field }) => (
+                      <FormItem className="sm:col-span-2">
+                        <FormLabel>邮箱</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="未绑定"
+                            className="bg-muted/50"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => window.history.back()}
+                  >
+                    返回
+                  </Button>
+                  <Button type="submit">保存更改</Button>
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      </div>
+    </PageContainer>
   );
 }
