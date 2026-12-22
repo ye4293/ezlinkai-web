@@ -149,3 +149,16 @@ test('GET 管理令牌端点不触发签发，POST 响应禁止缓存', async ()
   assert.equal(postResponse.headers.get('cache-control'), 'no-store');
   assert.equal(calls, 1);
 });
+
+test('长期访问密钥（ezk_）不得经控制台代理转发，避免 IP 白名单按代理服务器 IP 判定', async () => {
+  const { handler, requests, authCalls } = setupHandler({
+    session: { user: { id: '1', accessToken: 'browser-admin-token' } }
+  });
+  const response = await handler.post(
+    request({ Authorization: `Bearer ezk_${'b'.repeat(64)}` })
+  );
+  assert.equal(response.status, 400);
+  assert.equal(requests.length, 0);
+  assert.equal(authCalls(), 0);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});

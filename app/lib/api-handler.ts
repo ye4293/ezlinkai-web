@@ -39,6 +39,24 @@ export class ApiHandler {
   }
 
   private async handleRequest(req: NextRequest, method: string) {
+    // 长期访问密钥按真实客户端 IP 做白名单校验，经本代理转发会变成服务器 IP，
+    // 既可能误放行也可能误拒绝，因此必须直连后端 API 域名。
+    const authorization = req.headers.get('authorization') || '';
+    if (/^Bearer\s+ezk_/.test(authorization)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message: '访问密钥（ezk_）请直接调用后端 API 域名，不能经由控制台代理'
+        }),
+        {
+          status: 400,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store'
+          }
+        }
+      );
+    }
     try {
       let endpoint = this.endpoint;
 

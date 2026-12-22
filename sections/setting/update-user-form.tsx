@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { UserSelf } from '@/lib/types/user';
 import { toast } from 'sonner';
 import { SystemTokenCard } from '@/sections/profile/system-token-card';
+import { ApiAccessKeyCard } from '@/sections/profile/api-access-key-card';
 
 const formSchema = z.object({
   username: z.string().min(1, {
@@ -221,6 +222,7 @@ export default function UpdateUserForm() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <SystemTokenCard />
+      <ApiAccessKeyCard />
       <Card className="rounded-xl border bg-card">
         <CardHeader className="pb-4">
           <CardTitle className="text-lg font-semibold">用户信息</CardTitle>
