@@ -2,6 +2,8 @@
 // 后端对 RequireStepUpForWrite 保护的接口在 step-up 窗口过期时返回 403 + reauth_needed: true，
 // 这里统一弹出密码 + TOTP 验证框，验证通过后由调用方重放原请求。
 
+import { handleSessionExpired } from '@/app/lib/session-expired';
+
 const REAUTH_ENDPOINT = '/api/user/reauth';
 
 let open = false;
@@ -74,14 +76,16 @@ export function isStepUpError(
   return status === 403 && extractReauthPayload(body) !== null;
 }
 
+function requestUrl(input: RequestInfo | URL): string {
+  return typeof input === 'string'
+    ? input
+    : input instanceof URL
+    ? input.toString()
+    : input.url;
+}
+
 function isReauthEndpoint(input: RequestInfo | URL): boolean {
-  const url =
-    typeof input === 'string'
-      ? input
-      : input instanceof URL
-      ? input.toString()
-      : input.url;
-  return url.includes(REAUTH_ENDPOINT);
+  return requestUrl(input).includes(REAUTH_ENDPOINT);
 }
 
 let fetchInstalled = false;
@@ -100,6 +104,11 @@ export function installStepUpFetchInterceptor() {
     // Request 的 body 流只能消费一次，重放前先克隆。
     const retryInput = input instanceof Request ? input.clone() : input;
     const response = await originalFetch(input, init);
+    if (response.status === 401) {
+      // 后端会话过期：清除登录态并跳转登录页。
+      handleSessionExpired(requestUrl(input));
+      return response;
+    }
     if (response.status !== 403) {
       return response;
     }

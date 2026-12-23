@@ -25,6 +25,7 @@ export default function UserAuthForm() {
 
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl');
+  const sessionExpired = searchParams.get('reason') === 'session_expired';
   const [loading, startTransition] = useTransition();
   const [isRegister, setIsRegister] = useState(false);
   const [isResetPassword, setIsResetPassword] = useState(false);
@@ -32,10 +33,10 @@ export default function UserAuthForm() {
   const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
-    if (status === 'authenticated') {
+    if (status === 'authenticated' && !sessionExpired) {
       router.replace(callbackUrl ?? '/dashboard');
     }
-  }, [status, router, callbackUrl]);
+  }, [status, router, callbackUrl, sessionExpired]);
 
   const defaultValues = {
     username: '',
@@ -245,6 +246,14 @@ export default function UserAuthForm() {
 
   return (
     <>
+      {sessionExpired && (
+        <div
+          role="alert"
+          className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          登录已过期，请重新登录。
+        </div>
+      )}
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}

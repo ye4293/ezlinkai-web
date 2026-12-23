@@ -6,6 +6,7 @@ import axios, {
 } from 'axios';
 import { getSession } from 'next-auth/react';
 import { isStepUpError, requestReauth } from '@/app/lib/stepup';
+import { handleSessionExpired } from '@/app/lib/session-expired';
 
 // 创建 axios 实例 - Vercel Pro 会员 5 分钟超时
 const request: AxiosInstance = axios.create({
@@ -102,7 +103,8 @@ request.interceptors.response.use(
       // console.log(error.response);
       switch (error.response.status) {
         case 401:
-          // 未授权处理
+          // 后端会话过期：清除登录态并跳转登录页
+          handleSessionExpired(error.config?.url ?? '');
           break;
         case 403:
           // 禁止访问处理
